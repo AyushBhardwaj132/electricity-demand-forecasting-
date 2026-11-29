@@ -1,0 +1,62 @@
+{
+  "India": {
+    "region": "India",
+    "selected_model": "LSTM",
+    "selection_metric": "validation_rmse",
+    "validation_score": 199.2798276270196,
+    "final_test_score": 458.6016078275367,
+    "training_date": "2026-11-22T11:55:23.042964+00:00",
+    "forecast_horizon": 7,
+    "model_artifact_path": "saved_models/India_forecast.json"
+  },
+  "NR": {
+    "region": "NR",
+    "selected_model": "XGBoost",
+    "selection_metric": "validation_rmse",
+    "validation_score": 91.82515013901731,
+    "final_test_score": 164.95988940299452,
+    "training_date": "2026-11-22T11:55:06.791947+00:00",
+    "forecast_horizon": 7,
+    "model_artifact_path": "saved_models/NR_forecast.json"
+  },
+  "WR": {
+    "region": "WR",
+    "selected_model": "PatchTST",
+    "selection_metric": "validation_rmse",
+    "validation_score": 101.3403096115331,
+    "final_test_score": 119.22029257267232,
+    "training_date": "2026-11-22T11:55:21.789969+00:00",
+    "forecast_horizon": 7,
+    "model_artifact_path": "saved_models/WR_forecast.json"
+  },
+  "SR": {
+    "region": "SR",
+    "selected_model": "XGBoost",
+    "selection_metric": "validation_rmse",
+    "validation_score": 38.71687228682981,
+    "final_test_score": 48.30171875807531,
+    "training_date": "2026-11-22T11:54:59.585381+00:00",
+    "forecast_horizon": 7,
+    "model_artifact_path": "saved_models/SR_forecast.json"
+  },
+  "ER": {
+    "region": "ER",
+    "selected_model": "PatchTST",
+    "selection_metric": "validation_rmse",
+    "validation_score": 38.39002107008438,
+    "final_test_score": 49.044932216948865,
+    "training_date": "2026-11-22T11:54:40.895223+00:00",
+    "forecast_horizon": 7,
+    "model_artifact_path": "saved_models/ER_forecast.json"
+  },
+  "NER": {
+    "region": "NER",
+    "selected_model": "XGBoost",
+    "selection_metric": "validation_rmse",
+    "validation_score": 5.0436417716672475,
+    "final_test_score": 3.296497215625125,
+    "training_date": "2026-11-22T11:54:56.828687+00:00",
+    "forecast_horizon": 7,
+    "model_artifact_path": "saved_models/NER_forecast.json"
+  }
+}

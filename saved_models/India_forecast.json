@@ -1,0 +1,134 @@
+{
+  "dataset": {
+    "source": "https://robbieandrew.github.io/india/data/POSOCO_data.csv",
+    "sha256": "6641af9d6378a9e3bc8b33ee8f9d15bd1f2216a76d8e5751573d12290e9c2b74",
+    "unit": "MU",
+    "model_start": "2019-06-11",
+    "model_end": "2026-11-16",
+    "model_days": 2716,
+    "national_regional_max_difference_mu": 82.09999999999945,
+    "national_regional_nonmatching_days_at_1_mu": 32
+  },
+  "model": "LSTM",
+  "configuration": {},
+  "forecast": [
+    {
+      "region": "India",
+      "model": "LSTM",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-17",
+      "actual": null,
+      "predicted": 4384.560260986064,
+      "split": "future"
+    },
+    {
+      "region": "India",
+      "model": "LSTM",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-18",
+      "actual": null,
+      "predicted": 4478.045387594594,
+      "split": "future"
+    },
+    {
+      "region": "India",
+      "model": "LSTM",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-19",
+      "actual": null,
+      "predicted": 4466.189107557219,
+      "split": "future"
+    },
+    {
+      "region": "India",
+      "model": "LSTM",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-20",
+      "actual": null,
+      "predicted": 4484.156694959859,
+      "split": "future"
+    },
+    {
+      "region": "India",
+      "model": "LSTM",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-21",
+      "actual": null,
+      "predicted": 4542.835352108838,
+      "split": "future"
+    },
+    {
+      "region": "India",
+      "model": "LSTM",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-22",
+      "actual": null,
+      "predicted": 4516.195662616982,
+      "split": "future"
+    },
+    {
+      "region": "India",
+      "model": "LSTM",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-23",
+      "actual": null,
+      "predicted": 4495.985009643132,
+      "split": "future"
+    }
+  ],
+  "diagnostics": {
+    "learning_curve": [
+      {
+        "epoch": 1,
+        "train_mse": 1.0599543527511268,
+        "validation_mse": 4.742659091949463
+      },
+      {
+        "epoch": 2,
+        "train_mse": 0.9641140632059091,
+        "validation_mse": 4.385265827178955
+      },
+      {
+        "epoch": 3,
+        "train_mse": 0.869221238400849,
+        "validation_mse": 3.946570873260498
+      },
+      {
+        "epoch": 4,
+        "train_mse": 0.7373647660116025,
+        "validation_mse": 3.3811728954315186
+      },
+      {
+        "epoch": 5,
+        "train_mse": 0.5595360915625214,
+        "validation_mse": 2.6837527751922607
+      },
+      {
+        "epoch": 6,
+        "train_mse": 0.3983133808025886,
+        "validation_mse": 2.024306058883667
+      },
+      {
+        "epoch": 7,
+        "train_mse": 0.32449801988973964,
+        "validation_mse": 1.668892502784729
+      },
+      {
+        "epoch": 8,
+        "train_mse": 0.26058395315840394,
+        "validation_mse": 1.483238697052002
+      },
+      {
+        "epoch": 9,
+        "train_mse": 0.2126916946960842,
+        "validation_mse": 1.259077787399292
+      },
+      {
+        "epoch": 10,
+        "train_mse": 0.18173460109140785,
+        "validation_mse": 1.060437560081482
+      }
+    ],
+    "selected_epoch": 10
+  }
+}

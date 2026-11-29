@@ -1,0 +1,82 @@
+{
+  "dataset": {
+    "source": "https://robbieandrew.github.io/india/data/POSOCO_data.csv",
+    "sha256": "6641af9d6378a9e3bc8b33ee8f9d15bd1f2216a76d8e5751573d12290e9c2b74",
+    "unit": "MU",
+    "model_start": "2019-06-11",
+    "model_end": "2026-11-16",
+    "model_days": 2716,
+    "national_regional_max_difference_mu": 82.09999999999945,
+    "national_regional_nonmatching_days_at_1_mu": 32
+  },
+  "model": "XGBoost",
+  "configuration": {
+    "depth": 5
+  },
+  "forecast": [
+    {
+      "region": "SR",
+      "model": "XGBoost",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-17",
+      "actual": null,
+      "predicted": 1275.16796875,
+      "split": "future"
+    },
+    {
+      "region": "SR",
+      "model": "XGBoost",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-18",
+      "actual": null,
+      "predicted": 1276.967529296875,
+      "split": "future"
+    },
+    {
+      "region": "SR",
+      "model": "XGBoost",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-19",
+      "actual": null,
+      "predicted": 1275.1546630859375,
+      "split": "future"
+    },
+    {
+      "region": "SR",
+      "model": "XGBoost",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-20",
+      "actual": null,
+      "predicted": 1272.9793701171875,
+      "split": "future"
+    },
+    {
+      "region": "SR",
+      "model": "XGBoost",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-21",
+      "actual": null,
+      "predicted": 1235.7183837890625,
+      "split": "future"
+    },
+    {
+      "region": "SR",
+      "model": "XGBoost",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-22",
+      "actual": null,
+      "predicted": 1156.6839599609375,
+      "split": "future"
+    },
+    {
+      "region": "SR",
+      "model": "XGBoost",
+      "forecast_origin": "2026-11-16",
+      "prediction_date": "2026-11-23",
+      "actual": null,
+      "predicted": 1188.6075439453125,
+      "split": "future"
+    }
+  ],
+  "diagnostics": {}
+}

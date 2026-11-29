@@ -1,164 +1,147 @@
-"""
-main.py
-FastAPI entrypoint for TerraWatt platform.
-Serves energy demand forecast endpoints, telemetry ingestion API, and real-time WebSockets.
-"""
+﻿"""Read-only API for the TerraWatt university dashboard."""
+from datetime import date, timedelta
+from functools import lru_cache
+import json
+from pathlib import Path
+from threading import Lock
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Query
+import pandas as pd
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
-from typing import List, Optional
 
-from api.model_service import (
-    load_forecasts, get_available_nodes, get_forecast_for_node,
-    get_full_hierarchy_snapshot, ingest_actual, get_ingested_history,
-    get_evaluation_summary, get_schedule_recommendation, get_pooling_benefit
-)
-from api.schemas import IngestPayload, ScheduleRequest, ScheduleRecommendation, PoolingBenefitResponse
+from src.config import BASE_DIR, DEFAULT_FORECAST_HORIZON, RESULTS_DIR
+from src.model_selector import finite, ranking
+from src.preprocessing import DEMAND_PATH, REGIONS, complete_history
+
+calendar_forecast_lock = Lock()
+
+app = FastAPI(title="TerraWatt")
+app.add_middleware(CORSMiddleware, allow_origins=[
+    "http://localhost:5173", "http://127.0.0.1:5173",
+], allow_methods=["GET"])
 
 
-class ConnectionManager:
-    """Manages active WebSocket connections for live telemetry streaming."""
-    def __init__(self):
-        self.active_connections: List[WebSocket] = []
+def region_id(region):
+    for code in REGIONS:
+        if code.casefold() == region.casefold():
+            return code
+    raise HTTPException(404, "Unknown region")
 
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
-        self.active_connections.append(websocket)
 
-    def disconnect(self, websocket: WebSocket):
-        if websocket in self.active_connections:
-            self.active_connections.remove(websocket)
+def read_json(path):
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Expected a JSON object")
+        return payload
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, f"{path.name} is unavailable. Run the offline pipeline.") from exc
 
-    async def broadcast(self, message: dict):
-        for connection in self.active_connections:
+
+def read_csv(path, **kwargs):
+    try:
+        return pd.read_csv(path, **kwargs)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, f"{path.name} is unavailable. Run the offline pipeline.") from exc
+
+
+def records(frame):
+    return json.loads(frame.to_json(orient="records", double_precision=15))
+
+
+@app.get("/api/regions")
+def regions():
+    return [{"id": code, "name": name} for code, name in REGIONS.items()]
+
+
+@app.get("/api/history/{region}")
+def history(region: str):
+    code = region_id(region)
+    frame = read_csv(DEMAND_PATH, usecols=["date", code]).rename(columns={code: "demand"})
+    return {"region": code, "unit": "MU", "history": records(frame)}
+
+
+@app.get("/api/analysis/{region}")
+def analysis(region: str):
+    code = region_id(region)
+    saved = read_json(RESULTS_DIR / "analysis.json")
+    try:
+        return {"region": code, "dataset": saved["dataset"], **saved["regions"][code]}
+    except (KeyError, TypeError) as exc:
+        raise HTTPException(503, "Historical analysis is incomplete. Run data preparation.") from exc
+
+
+@app.get("/api/models/{region}")
+def models(region: str):
+    code = region_id(region)
+    metrics_frame = read_csv(RESULTS_DIR / "metrics.csv")
+    predictions_frame = read_csv(RESULTS_DIR / "predictions.csv")
+    metric_columns = {"region", "model", "status", "validation_rmse", "validation_mae"}
+    if not metric_columns.issubset(metrics_frame) or not {"region", "split"}.issubset(predictions_frame):
+        raise HTTPException(503, "Model comparison results are incomplete. Run the offline pipeline.")
+    metrics = records(metrics_frame.query("region == @code"))
+    predictions = records(predictions_frame.query("region == @code and split != 'future'"))
+    selected = read_json(RESULTS_DIR / "best_models.json").get(code)
+    volatility = read_json(RESULTS_DIR / "volatility.json").get(code, {})
+    return {"region": code, "ranking": ranking(metrics, code), "selected": selected,
+            "unavailable": [row for row in metrics if row["status"] != "ok"],
+            "predictions": predictions, "volatility": volatility}
+
+
+@lru_cache(maxsize=12)
+def calendar_points(code, model, configuration, today, demand_path, data_version):
+    from src.models.demand import forecast as predict
+
+    demand = read_csv(demand_path, index_col="date", parse_dates=True)
+    history = complete_history(demand.loc[:today.isoformat()])
+    origin = history.index[-1].date()
+    gap = (today - origin).days
+    values, _ = predict(model, history, code, json.loads(configuration),
+                        horizon=gap + DEFAULT_FORECAST_HORIZON)
+    return [
+        {"region": code, "model": model, "forecast_origin": origin.isoformat(),
+         "prediction_date": target.date().isoformat(), "predicted": float(value)}
+        for target, value in values.iloc[gap:].items()
+    ]
+
+
+@app.get("/api/forecast/{region}")
+def forecast(region: str, from_today: bool = False):
+    code = region_id(region)
+    selected = read_json(RESULTS_DIR / "best_models.json").get(code)
+    if not isinstance(selected, dict) or not isinstance(selected.get("model_artifact_path"), str):
+        raise HTTPException(503, "Seven-day forecast unavailable for this region")
+    relative = Path(selected["model_artifact_path"])
+    if relative != Path("saved_models") / f"{code}_forecast.json":
+        raise HTTPException(503, "Forecast artifact reference is invalid")
+    artifact = read_json(BASE_DIR / relative)
+    points = artifact.get("forecast", [])
+    try:
+        origin = date.fromisoformat(points[0]["forecast_origin"])
+        valid = (len(points) == DEFAULT_FORECAST_HORIZON and artifact["model"] == selected["selected_model"]
+                 and all(point["region"] == code and point["model"] == artifact["model"]
+                         and point["forecast_origin"] == origin.isoformat()
+                         and date.fromisoformat(point["prediction_date"]) == origin + timedelta(days=step)
+                         and finite(point["predicted"])
+                         for step, point in enumerate(points, 1)))
+    except (KeyError, IndexError, TypeError, ValueError):
+        valid = False
+    if not valid:
+        raise HTTPException(503, "Forecast artifact is incomplete or inconsistent")
+    if from_today:
+        today = pd.Timestamp.now(tz="Asia/Kolkata").date()
+        if today != origin:
             try:
-                await connection.send_json(message)
-            except Exception:
-                pass
+                with calendar_forecast_lock:
+                    points = calendar_points(
+                        code, artifact["model"], json.dumps(artifact["configuration"], sort_keys=True),
+                        today, DEMAND_PATH, DEMAND_PATH.stat().st_mtime_ns,
+                    )
+            except (OSError, ValueError, KeyError, RuntimeError, ImportError) as exc:
+                raise HTTPException(503, f"Calendar forecast unavailable for {code}: {exc}") from exc
+        return {"region": code, "unit": "MU", "selected": selected, "forecast": points,
+                "as_of": today.isoformat()}
+    return {"region": code, "unit": "MU", "selected": selected, "forecast": points}
 
 
-ws_manager = ConnectionManager()
 
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup logic
-    try:
-        load_forecasts()
-        print("[OK] Reconciled forecast data and actuals loaded into memory.")
-    except Exception as e:
-        print(f"[WARNING] Could not load forecasts on startup: {e}")
-    yield
-    # Shutdown logic
-
-
-app = FastAPI(
-    title="TerraWatt",
-    description="Multi-Region Energy Demand Forecasting & Hierarchical Reconciliation Infrastructure",
-    version="1.0.0",
-    lifespan=lifespan
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok", "service": "TerraWatt Forecasting Platform"}
-
-
-@app.get("/forecast/hierarchy/nodes")
-def list_nodes():
-    """List every valid node_id available in the hierarchy."""
-    return {"nodes": get_available_nodes()}
-
-
-@app.get("/forecast/hierarchy")
-def forecast_hierarchy(date: str = None):
-    """Return full hierarchy forecast snapshot for a given date."""
-    try:
-        return get_full_hierarchy_snapshot(date)
-    except KeyError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-
-
-@app.get("/forecast/{node_id:path}")
-def forecast_node(node_id: str, horizon: Optional[int] = Query(None, description="Forecast horizon in days")):
-    """Return forecast time series for a single hierarchy node, optionally sliced by horizon."""
-    try:
-        return {"node_id": node_id, "forecast": get_forecast_for_node(node_id, horizon=horizon)}
-    except KeyError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-
-
-@app.get("/evaluation/summary")
-def evaluation_summary():
-    """Return rolling backtest and objective evaluation summary."""
-    summary = get_evaluation_summary()
-    if not summary:
-        raise HTTPException(status_code=404, detail="No evaluation results found. Run backtest first.")
-    return summary
-
-
-@app.post("/schedule/recommend", response_model=ScheduleRecommendation)
-def schedule_recommend(request: ScheduleRequest):
-    """
-    Get cost-optimal schedule recommendation for a node.
-    Returns the MW value to submit that minimizes expected DSM penalty.
-    """
-    try:
-        result = get_schedule_recommendation(
-            node_id=request.node_id,
-            date=request.date,
-            normal_rate=request.normal_rate
-        )
-        return result
-    except KeyError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.get("/schedule/pooling-benefit")
-def schedule_pooling_benefit(normal_rate: Optional[float] = Query(None, description="Normal rate in INR/MWh")):
-    """
-    Compute the DSM penalty savings from hierarchical pooling vs standalone scheduling.
-    """
-    try:
-        result = get_pooling_benefit(normal_rate=normal_rate)
-        return result
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.post("/ingest")
-async def ingest(payload: IngestPayload):
-    """
-    Ingest simulated telemetry observation, compare against forecast, and broadcast live via WebSocket.
-    """
-    result = ingest_actual(payload.node_id, payload.date, payload.actual_value)
-    await ws_manager.broadcast(result)
-    return result
-
-
-@app.get("/ingest/history")
-def ingest_history():
-    """Return all ingested telemetry records from current session."""
-    return {"history": get_ingested_history()}
-
-
-@app.websocket("/ws/telemetry")
-async def websocket_telemetry(websocket: WebSocket):
-    """Real-time WebSocket connection for streaming telemetry updates."""
-    await ws_manager.connect(websocket)
-    try:
-        while True:
-            await websocket.receive_text()
-    except WebSocketDisconnect:
-        ws_manager.disconnect(websocket)

@@ -26,3 +26,13 @@ models/artifacts/*.txt
 
 # OS
 .DS_Store
+
+.venv/
+.vendor*/
+training.log
+.deck-preview/
+.paper-preview/
+!data/raw/POSOCO_data.csv
+.pytest_cache/
+.test-deps/
+results/.checkpoints/
